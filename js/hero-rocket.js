@@ -40,13 +40,15 @@
   var BASE_Y = 0.3;
   var S = 4;
 
-  // build the lights from LIGHTS (top of file)
-  scene.add(new THREE.AmbientLight(LIGHTS.ambient.color, LIGHTS.ambient.intensity));
+  // build the lights from LIGHTS (top of file); the tuner edits them live
+  var LIGHT_OBJECTS = { ambient: new THREE.AmbientLight(LIGHTS.ambient.color, LIGHTS.ambient.intensity) };
+  scene.add(LIGHT_OBJECTS.ambient);
   ["key", "fill", "rim", "back"].forEach(function (name) {
     var L = LIGHTS[name];
     var light = new THREE.DirectionalLight(L.color, L.intensity);
     light.position.set(L.position[0], L.position[1], L.position[2]);
     scene.add(light);
+    LIGHT_OBJECTS[name] = light;
   });
 
   // tilt: nose leans slightly away from the camera, flame end slightly toward it
@@ -134,6 +136,7 @@
   var fl = new THREE.PointLight(E.color, E.intensity, E.distance, E.decay);
   fl.position.y = E.offsetY;
   flame.add(fl);
+  LIGHT_OBJECTS.engine = fl;
 
   // Crease-angle smoothing: round off the hull, keep hard edges (window slab, fins) crisp
   function smooth(root, deg) {
@@ -203,6 +206,7 @@
   var pointerX = 0;
   var active = false;
   window.addEventListener("pointermove", function (e) {
+    if (window.LightTuner && window.LightTuner.isOpenAt(e.target)) return; // hold still while tuning
     var r = canvas.getBoundingClientRect();
     if (!r.width) return;
     pointerX = ((e.clientX - r.left) / r.width) * 2 - 1;
@@ -264,6 +268,52 @@
     });
     fl.intensity = calm.matches ? E.intensity : E.intensity + E.flicker * (Math.sin(t * 34) + 0.5 * Math.sin(t * 19));
     renderer.render(scene, camera);
+  }
+
+  /* ---- light tuner (js/light-tuner.js): click the rocket to open it.
+     Only on localhost / file:// or with ?tune in the URL. ---- */
+  var TUNER_URL = new URL("light-tuner.js", document.currentScript.src).href;
+  var tuning =
+    /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ||
+    location.protocol === "file:" ||
+    new URLSearchParams(location.search).has("tune");
+  function applyLight(name) {
+    var L = LIGHTS[name], o = LIGHT_OBJECTS[name];
+    if (o) {
+      o.color.set(L.color);
+      if (name !== "engine") o.intensity = L.intensity; // the engine's is set every frame from LIGHTS
+      if (L.position) o.position.set(L.position[0], L.position[1], L.position[2]);
+      if ("distance" in L) o.distance = L.distance;
+      if ("decay" in L) o.decay = L.decay;
+      if ("offsetY" in L) o.position.y = L.offsetY;
+    }
+    if (!running) renderer.render(scene, camera);
+  }
+  function openTuner() {
+    var go = function () {
+      window.LightTuner.open({ title: "wppro-2 rocket lights", lights: LIGHTS, apply: applyLight });
+    };
+    if (window.LightTuner) return go();
+    var tag = document.createElement("script");
+    tag.src = TUNER_URL;
+    tag.onload = go;
+    document.head.appendChild(tag);
+  }
+  if (tuning) {
+    var picker = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    var overRocket = function (e) {
+      if (!loaded || (window.LightTuner && window.LightTuner.isOpenAt(e.target))) return false;
+      var r = canvas.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      picker.setFromCamera(ndc, camera);
+      return picker.intersectObject(rocket, true).length > 0;
+    };
+    window.addEventListener("click", function (e) {
+      if (overRocket(e)) openTuner();
+    });
+    window.addEventListener("pointermove", function (e) {
+      document.documentElement.style.cursor = overRocket(e) ? "pointer" : "";
+    }, { passive: true });
   }
 
   /* ---- run only while the hero is on screen and the model is loaded ---- */
