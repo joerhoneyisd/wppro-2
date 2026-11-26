@@ -187,6 +187,25 @@
     });
   }
 
+  /* Paint colours live in the model as vertex colours (linear RGB).
+     Swap both reds (#d64541 and #c93f3c) for #ed0800. */
+  var RED_FROM = [[0.6724, 0.0595, 0.0529], [0.5841, 0.0497, 0.0452]];
+  var RED_TO = [0.84687, 0.00243, 0]; // #ed0800 in linear RGB
+  function recolor(root) {
+    root.traverse(function (o) {
+      var col = o.isMesh && o.geometry.attributes.color;
+      if (!col) return;
+      for (var i = 0; i < col.count; i++) {
+        var r = col.getX(i), g = col.getY(i), b = col.getZ(i);
+        var hit = RED_FROM.some(function (c) {
+          return Math.abs(r - c[0]) < 0.002 && Math.abs(g - c[1]) < 0.002 && Math.abs(b - c[2]) < 0.002;
+        });
+        if (hit) col.setXYZ(i, RED_TO[0], RED_TO[1], RED_TO[2]);
+      }
+      col.needsUpdate = true;
+    });
+  }
+
   /* ---- cursor tracking: anywhere on the page, measured against the canvas ---- */
   var pointerX = 0;
   var active = false;
@@ -281,6 +300,7 @@
     canvas.getAttribute("data-model"),
     function (gltf) {
       var m = gltf.scene;
+      recolor(m);
       smooth(m);
       m.position.y = -0.27; // pivot near the rocket's middle
       rocket.add(m);
