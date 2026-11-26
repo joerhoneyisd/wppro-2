@@ -1735,51 +1735,19 @@ body.page-home .cta {
   min-height: 600px;
   isolation: isolate;
 }
-.rd-alt-sonic {
+/* 3D rocket (js/hero-rocket.js) draws into this canvas. It overhangs the
+   visual so flames and glow never meet a canvas edge; the script sizes the
+   rocket against the visual, not the canvas. */
+.hero-rocket {
   position: absolute;
-  z-index: 1;
-  width: min(650px, 100%);
-  aspect-ratio: 1;
-  opacity: 0.74;
-  filter: drop-shadow(0 0 24px rgba(125, 211, 252, 0.46));
-}
-/* Sonic boom rings: one static layer plus one layer per turning ring.
-   Rotating whole layers runs on the GPU; no repaint per frame. */
-.sonic-layer {
-  position: absolute;
-  inset: 0;
-  background: center / 100% 100% no-repeat;
-  mix-blend-mode: screen;
-}
-.sonic-static {
-  background-image: url(images/sonic/static.svg);
-}
-.sonic-ring {
-  animation: sonic-spin var(--spin-duration) linear infinite;
-  animation-direction: var(--spin-direction, normal);
-  will-change: transform;
-}
-.sonic-ring--r1 { background-image: url(images/sonic/ring-r1.svg); --spin-duration: 32s; --spin-direction: reverse; }
-.sonic-ring--r2 { background-image: url(images/sonic/ring-r2.svg); --spin-duration: 34s; --spin-direction: reverse; }
-.sonic-ring--r3 { background-image: url(images/sonic/ring-r3.svg); --spin-duration: 40s; }
-.sonic-ring--r4 { background-image: url(images/sonic/ring-r4.svg); --spin-duration: 51s; }
-.sonic-ring--r12 { background-image: url(images/sonic/ring-r12.svg); --spin-duration: 40s; }
-.sonic-ring--r13 { background-image: url(images/sonic/ring-r13.svg); --spin-duration: 60s; }
-.sonic-ring--r14 { background-image: url(images/sonic/ring-r14.svg); --spin-duration: 30s; --spin-direction: reverse; }
-@keyframes sonic-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.rd-alt-rocket {
-  position: relative;
-  z-index: 3;
+  top: -10%;
+  right: 0;
+  bottom: -35%;
+  left: 0;
   display: block;
-  width: min(430px, 78vw);
-  height: auto;
-  max-height: 650px;
-  object-fit: contain;
+  width: 100%;
+  height: 145%;
+  pointer-events: none;
 }
 @media (max-width: 900px) {
   .hero {
@@ -1790,9 +1758,6 @@ body.page-home .cta {
   }
   .rd-alt-hero-visual {
     min-height: 520px;
-  }
-  .rd-alt-rocket {
-    width: min(360px, 72vw);
   }
 }
 @media (max-width: 640px) {
@@ -1806,28 +1771,9 @@ body.page-home .cta {
   .rd-alt-hero-visual {
     min-height: 430px;
   }
-  .rd-alt-rocket {
-    width: min(290px, 78vw);
-  }
-  .rd-alt-sonic {
-    width: 430px;
-    max-width: 112vw;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .rd-alt-motion,
-  .rd-alt-sonic * {
-    animation: none !important;
-  }
 }
 .rd-alt-hero-visual {
   top: 42px;
-}
-.rd-alt-hero-visual::after {
-  content: "";
-  display: block;
-  position: absolute;
-  inset: 0;
 }
 .rd-alt-section-clouds {
   position: absolute;
@@ -1980,69 +1926,9 @@ body.page-home .cta {
     animation: none;
   }
 }
-.hero::after {
-  content: "";
-  position: absolute;
-  left: 73.5%;
-  top: 67%;
-  width: 285px;
-  height: auto;
-  aspect-ratio: 3 / 4;
-  pointer-events: none;
-  border-radius: 50%;
-  background: radial-gradient(
-    ellipse at 50% 18%,
-    #ff6700 0%,
-    #ff3b00 34%,
-    #ff260087 54%,
-    transparent 72%
-  );
-  filter: blur(14px);
-  mix-blend-mode: plus-lighter;
-  transform: translate(-50%, -50%) scale(0.92);
-  opacity: 0.54;
-  animation: rd-alt-engine-glow 0.3s ease-in-out infinite alternate;
-  z-index: 10;
-}
 @media (max-width: 1023px) {
-  .hero::after {
-    left: 50.5%;
-    top: 80%;
-  }
   .hero-grid {
     display: block;
-  }
-}
-@media (max-width: 640px) {
-  .hero::after {
-    display: none;
-  }
-}
-@keyframes rd-alt-engine-glow {
-  0% {
-    opacity: 0.42;
-  }
-  25% {
-    opacity: 0.46;
-  }
-  66% {
-    opacity: 0.42;
-  }
-  100% {
-    opacity: 0.48;
-  }
-}
-@media (max-width: 640px) {
-  .rd-alt-hero-visual::after {
-    top: 66%;
-    width: 110px;
-    height: 145px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .rd-alt-hero-visual::after {
-    animation: none;
-    opacity: 0.48;
   }
 }
 .btn-primary,

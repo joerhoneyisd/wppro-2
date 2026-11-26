@@ -518,27 +518,9 @@
                   id="rd-alt-hero-visual"
                   class="rd-alt-hero-visual"
                   role="img"
-                  aria-label="Advanced rocket launching through illuminated clouds"
+                  aria-label="A toy rocket that turns its window toward your cursor"
                 >
-                  <div class="rd-alt-sonic rd-alt-motion" aria-hidden="true">
-                    <!-- Each turning ring is its own layer so the GPU rotates it without repainting. -->
-                    <div class="sonic-layer sonic-static"></div>
-                    <div class="sonic-layer sonic-ring sonic-ring--r1"></div>
-                    <div class="sonic-layer sonic-ring sonic-ring--r2"></div>
-                    <div class="sonic-layer sonic-ring sonic-ring--r3"></div>
-                    <div class="sonic-layer sonic-ring sonic-ring--r4"></div>
-                    <div class="sonic-layer sonic-ring sonic-ring--r12"></div>
-                    <div class="sonic-layer sonic-ring sonic-ring--r13"></div>
-                    <div class="sonic-layer sonic-ring sonic-ring--r14"></div>
-                  </div>
-                  <img
-                    class="rd-alt-rocket"
-                    fetchpriority="high"
-                    src="images/advanced-rocket-1.webp"
-                    width="1024"
-                    height="1536"
-                    alt=""
-                  />
+                  <canvas class="hero-rocket" data-model="models/toy-rocket.glb"></canvas>
                 </div>
               </div>
             </div>
@@ -1554,5 +1536,8 @@
     </footer>
     <script src="js/nav.js"></script>
     <script src="js/site.js"></script>
+    <script src="js/vendor/three.r128.min.js"></script>
+    <script src="js/vendor/GLTFLoader.r128.js"></script>
+    <script src="js/hero-rocket.js"></script>
   </body>
 </html>
