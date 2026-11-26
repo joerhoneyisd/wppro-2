@@ -9,14 +9,14 @@
      direction matters). x: + right / - left. y: + above / - below.
      z: + toward the viewer / - behind the rocket. */
   var LIGHTS = {
-    ambient: { color: 0x1c2028, intensity: 0.5 }, // faint even light everywhere
-    key: { color: 0xdce9ff, intensity: 3.4, position: [3, 6, 1.5] }, // main light: pale blue-white, above right
-    fill: { color: 0xffb27a, intensity: 0.15, position: [0.5, -5, 2] }, // dim warm fill from below
-    rim: { color: 0x6aa0ff, intensity: 0.5, position: [-4, 2, -5] }, // faint blue edge from behind left
-    back: { color: 0x7fb6ff, intensity: 1.6, position: [4.5, 1.5, -3] }, // bluish backlight from behind right
+    ambient: { color: 0x1c2028, intensity: 0.193 }, // faint even light everywhere
+    key: { color: 0xdce9ff, intensity: 4.042, position: [-2.712, 6, 1.5] }, // main light: pale blue-white, above left
+    fill: { color: 0xffa96b, intensity: 0.687, position: [0.5, -5, 2] }, // dim warm fill from below
+    rim: { color: 0x005eff, intensity: 5.187, position: [-4, 2, -5] }, // strong blue edge from behind left
+    back: { color: 0x7fb6ff, intensity: 0.69, position: [2.489, 1.5, -3] }, // bluish backlight from behind right
     // orange point light in the flame; distance: reach, decay: falloff, offsetY: height
     // relative to the nozzle; flicker: how much the intensity wobbles
-    engine: { color: 0xff7a2a, intensity: 1.6, distance: 5, decay: 1.5, offsetY: -0.05, flicker: 0.5 },
+    engine: { color: 0xff7a2a, intensity: 9.546, distance: 5, decay: 1.5, offsetY: -0.05, flicker: 0.5 },
   };
 
   var host = document.getElementById("rd-alt-hero-visual");
