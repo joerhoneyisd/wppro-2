@@ -94,82 +94,30 @@
     flame.add(mesh);
     layers.push(mesh);
   });
-  /* Foreground glows: soft discs drawn in front of the whole rocket. Each
-     falloff eases to zero with zero slope at the rim (and is dithered so the
-     faint outer ring doesn't band), so no circle edge shows. They aren't
-     attached to the pivot, so turning the rocket never moves them; they only
-     follow the bob. Each sits halfway to the camera, scaled down to match, so
-     it looks the size it would at the rocket. */
-  function softDisc(alphaAt, colorAt, srgb) {
-    var N = 256, c = document.createElement("canvas");
-    c.width = c.height = N;
-    var x = c.getContext("2d"), img = x.createImageData(N, N), d = img.data;
-    for (var py = 0; py < N; py++) {
-      for (var px = 0; px < N; px++) {
-        var r = Math.hypot(px + 0.5 - N / 2, py + 0.5 - N / 2) / (N / 2);
-        if (r >= 1) continue;
-        var col = colorAt(r), o = (py * N + px) * 4;
-        d[o] = col[0];
-        d[o + 1] = col[1];
-        d[o + 2] = col[2];
-        d[o + 3] = Math.max(0, Math.min(255, Math.round(alphaAt(r) * 255 + Math.random() - 0.5)));
-      }
-    }
-    x.putImageData(img, 0, 0);
-    var tex = new THREE.CanvasTexture(c);
-    if (srgb) tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-  function foregroundSprite(tex, order) {
-    var s = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        toneMapped: false,
-        map: tex,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        depthTest: false,
-        transparent: true,
-      })
-    );
-    s.renderOrder = order;
-    scene.add(s);
-    return s;
-  }
-  // big blue halo around the whole rocket (replaces the sky's CSS radial gradient)
-  var halo = foregroundSprite(
-    softDisc(
-      function (r) { return 0.18 * Math.pow(1 - r * r, 3); },
-      function () { return [23, 130, 250]; },
-      true
-    ),
-    9
-  );
-  // hot glow at the engine
-  var glow = foregroundSprite(
-    softDisc(
-      function (r) { return 0.95 * Math.pow(1 - r, 2.6); },
-      function (r) {
-        var m = Math.min(1, r / 0.5); // hot yellow core into orange
-        return [255, Math.round(200 - 110 * m), Math.round(120 - 100 * m)];
-      },
-      false
-    ),
-    10
-  );
-  var NEAR = 0.5; // fraction of the way from the camera to the rocket
-  var FOREGROUND = [
-    { sprite: halo, size: 6.4, at: new THREE.Vector3(0, 0, 0) }, // rocket middle, tilt space
-    { sprite: glow, size: 0.55 * S, at: new THREE.Vector3(0, (flame.position.y - 0.07) * S, 0) },
-  ];
-  var anchor = new THREE.Vector3();
-  function placeGlow() {
+  /* The glows are CSS (.hero-halo behind the rocket, .hero-engine-glow over
+     the nozzle; see styles.css). The script only tells CSS where the rocket
+     is on screen and how big it is, via custom properties on .hero:
+       --rocket-x/--rocket-y  rocket middle      --nozzle-x/--nozzle-y  nozzle exit
+       --rocket-unit          pixels per world unit (scales the glows with the rocket)
+     Positions ignore the rocket's turn and the small bob. */
+  var hero = host.closest(".hero") || host;
+  var ROCKET_AT = new THREE.Vector3(0, 0, 0); // tilt space
+  var NOZZLE_AT = new THREE.Vector3(0, flame.position.y * S, 0); // tilt space
+  var proj = new THREE.Vector3();
+  function exposeAnchors(perPx) {
     tilt.updateMatrixWorld();
-    FOREGROUND.forEach(function (f) {
-      anchor.copy(f.at).applyMatrix4(tilt.matrixWorld);
-      f.sprite.position.copy(camera.position).lerp(anchor, NEAR);
-      f.sprite.scale.set(f.size * NEAR, f.size * NEAR, 1);
-    });
+    camera.updateMatrixWorld();
+    var c = canvas.getBoundingClientRect(), hr = hero.getBoundingClientRect();
+    function put(v, nx, ny) {
+      proj.copy(v).applyMatrix4(tilt.matrixWorld).project(camera);
+      hero.style.setProperty(nx, (c.left - hr.left + ((proj.x + 1) / 2) * c.width).toFixed(1) + "px");
+      hero.style.setProperty(ny, (c.top - hr.top + ((1 - proj.y) / 2) * c.height).toFixed(1) + "px");
+    }
+    put(ROCKET_AT, "--rocket-x", "--rocket-y");
+    put(NOZZLE_AT, "--nozzle-x", "--nozzle-y");
+    hero.style.setProperty("--rocket-unit", (1 / perPx).toFixed(2) + "px");
   }
+
 
   var fl = new THREE.PointLight(0xff7a2a, 1.8, 5, 1.5);
   fl.position.y = -0.05;
@@ -266,7 +214,7 @@
     var shift = canvas.offsetTop + h / 2 - hostH / 2;
     camera.position.set(0, -shift * perPx, z);
     camera.updateProjectionMatrix();
-    placeGlow();
+    exposeAnchors(perPx);
     if (!running) renderer.render(scene, camera);
   }
 
@@ -302,9 +250,7 @@
       );
       l.position.y = (-l.userData.h * k) / 2 + 0.012;
     });
-    glow.material.opacity = calm.matches ? 0.9 : 0.8 + 0.2 * Math.sin(t * 26);
     fl.intensity = calm.matches ? 1.6 : 1.6 + 0.5 * Math.sin(t * 34) + 0.25 * Math.sin(t * 19);
-    placeGlow();
     renderer.render(scene, camera);
   }
 
