@@ -3,6 +3,22 @@
 (function () {
   "use strict";
 
+  /* ---- LIGHTS: every light on the rocket, in one place ----
+     color: hex. intensity: brightness. position: [x, y, z] the light shines
+     FROM, toward the rocket at the origin (directional lights: only the
+     direction matters). x: + right / - left. y: + above / - below.
+     z: + toward the viewer / - behind the rocket. */
+  var LIGHTS = {
+    ambient: { color: 0x1c2028, intensity: 0.5 }, // faint even light everywhere
+    key: { color: 0xdce9ff, intensity: 3.4, position: [3, 6, 1.5] }, // main light: pale blue-white, above right
+    fill: { color: 0xffb27a, intensity: 0.15, position: [0.5, -5, 2] }, // dim warm fill from below
+    rim: { color: 0x6aa0ff, intensity: 0.5, position: [-4, 2, -5] }, // faint blue edge from behind left
+    back: { color: 0x7fb6ff, intensity: 1.6, position: [4.5, 1.5, -3] }, // bluish backlight from behind right
+    // orange point light in the flame; distance: reach, decay: falloff, offsetY: height
+    // relative to the nozzle; flicker: how much the intensity wobbles
+    engine: { color: 0xff7a2a, intensity: 1.6, distance: 5, decay: 1.5, offsetY: -0.05, flicker: 0.5 },
+  };
+
   var host = document.getElementById("rd-alt-hero-visual");
   var canvas = host && host.querySelector(".hero-rocket");
   if (!canvas || !window.THREE || !THREE.GLTFLoader) return;
@@ -24,19 +40,14 @@
   var BASE_Y = 0.3;
   var S = 4;
 
-  scene.add(new THREE.AmbientLight(0x1c2028, 0.5));
-  var fill = new THREE.DirectionalLight(0xffb27a, 0.15);
-  fill.position.set(0.5, -5, 2);
-  scene.add(fill); // dim warm fill from below
-  var key = new THREE.DirectionalLight(0xdce9ff, 3.4);
-  key.position.set(-1.5, 6, 1.5);
-  scene.add(key); // pale blue-white, from above and slightly left
-  var rim = new THREE.DirectionalLight(0x6aa0ff, 0.5);
-  rim.position.set(-4, 2, -5);
-  scene.add(rim);
-  var back = new THREE.DirectionalLight(0x7fb6ff, 1.6);
-  back.position.set(4.5, 1.5, -3);
-  scene.add(back); // bluish backlight from behind right
+  // build the lights from LIGHTS (top of file)
+  scene.add(new THREE.AmbientLight(LIGHTS.ambient.color, LIGHTS.ambient.intensity));
+  ["key", "fill", "rim", "back"].forEach(function (name) {
+    var L = LIGHTS[name];
+    var light = new THREE.DirectionalLight(L.color, L.intensity);
+    light.position.set(L.position[0], L.position[1], L.position[2]);
+    scene.add(light);
+  });
 
   // tilt: nose leans slightly away from the camera, flame end slightly toward it
   var tilt = new THREE.Group();
@@ -119,8 +130,9 @@
   }
 
 
-  var fl = new THREE.PointLight(0xff7a2a, 1.8, 5, 1.5);
-  fl.position.y = -0.05;
+  var E = LIGHTS.engine;
+  var fl = new THREE.PointLight(E.color, E.intensity, E.distance, E.decay);
+  fl.position.y = E.offsetY;
   flame.add(fl);
 
   // Crease-angle smoothing: round off the hull, keep hard edges (window slab, fins) crisp
@@ -250,7 +262,7 @@
       );
       l.position.y = (-l.userData.h * k) / 2 + 0.012;
     });
-    fl.intensity = calm.matches ? 1.6 : 1.6 + 0.5 * Math.sin(t * 34) + 0.25 * Math.sin(t * 19);
+    fl.intensity = calm.matches ? E.intensity : E.intensity + E.flicker * (Math.sin(t * 34) + 0.5 * Math.sin(t * 19));
     renderer.render(scene, camera);
   }
 
