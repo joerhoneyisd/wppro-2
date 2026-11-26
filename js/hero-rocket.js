@@ -34,6 +34,9 @@
   var rim = new THREE.DirectionalLight(0x6aa0ff, 0.5);
   rim.position.set(-4, 2, -5);
   scene.add(rim);
+  var back = new THREE.DirectionalLight(0x7fb6ff, 1.6);
+  back.position.set(4.5, 1.5, -3);
+  scene.add(back); // bluish backlight from behind right
 
   // tilt: nose leans slightly away from the camera, flame end slightly toward it
   var tilt = new THREE.Group();
@@ -91,10 +94,13 @@
     flame.add(mesh);
     layers.push(mesh);
   });
-  /* Glow: a soft disc in front of the whole rocket. Its falloff reaches zero
-     with zero slope at the rim, so no circle edge shows. It isn't attached to
-     the pivot, so turning the rocket never moves it; it only follows the bob. */
-  function glowTexture() {
+  /* Foreground glows: soft discs drawn in front of the whole rocket. Each
+     falloff eases to zero with zero slope at the rim (and is dithered so the
+     faint outer ring doesn't band), so no circle edge shows. They aren't
+     attached to the pivot, so turning the rocket never moves them; they only
+     follow the bob. Each sits halfway to the camera, scaled down to match, so
+     it looks the size it would at the rocket. */
+  function softDisc(alphaAt, colorAt, srgb) {
     var N = 256, c = document.createElement("canvas");
     c.width = c.height = N;
     var x = c.getContext("2d"), img = x.createImageData(N, N), d = img.data;
@@ -102,42 +108,69 @@
       for (var px = 0; px < N; px++) {
         var r = Math.hypot(px + 0.5 - N / 2, py + 0.5 - N / 2) / (N / 2);
         if (r >= 1) continue;
-        var a = 0.95 * Math.pow(1 - r, 2.6); // ~0.45 at r = 0.25, like the old gradient
-        var m = Math.min(1, r / 0.5); // hot yellow core into orange
-        var o = (py * N + px) * 4;
-        d[o] = 255;
-        d[o + 1] = Math.round(200 - 110 * m);
-        d[o + 2] = Math.round(120 - 100 * m);
-        d[o + 3] = Math.round(a * 255);
+        var col = colorAt(r), o = (py * N + px) * 4;
+        d[o] = col[0];
+        d[o + 1] = col[1];
+        d[o + 2] = col[2];
+        d[o + 3] = Math.max(0, Math.min(255, Math.round(alphaAt(r) * 255 + Math.random() - 0.5)));
       }
     }
     x.putImageData(img, 0, 0);
-    return new THREE.CanvasTexture(c);
+    var tex = new THREE.CanvasTexture(c);
+    if (srgb) tex.encoding = THREE.sRGBEncoding;
+    return tex;
   }
-  var glow = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      toneMapped: false,
-      map: glowTexture(),
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      depthTest: false,
-      transparent: true,
-    })
+  function foregroundSprite(tex, order) {
+    var s = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        toneMapped: false,
+        map: tex,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        depthTest: false,
+        transparent: true,
+      })
+    );
+    s.renderOrder = order;
+    scene.add(s);
+    return s;
+  }
+  // big blue halo around the whole rocket (replaces the sky's CSS radial gradient)
+  var halo = foregroundSprite(
+    softDisc(
+      function (r) { return 0.18 * Math.pow(1 - r * r, 3); },
+      function () { return [23, 130, 250]; },
+      true
+    ),
+    9
   );
-  glow.renderOrder = 10;
-  scene.add(glow);
-  var GLOW_SIZE = 0.55 * S; // world size it had when it hung under the flame
-  var GLOW_AT = new THREE.Vector3(0, (flame.position.y - 0.07) * S, 0); // in tilt space
-  var GLOW_NEAR = 0.5; // fraction of the way from the camera to that spot
-  var glowAnchor = new THREE.Vector3();
+  // hot glow at the engine
+  var glow = foregroundSprite(
+    softDisc(
+      function (r) { return 0.95 * Math.pow(1 - r, 2.6); },
+      function (r) {
+        var m = Math.min(1, r / 0.5); // hot yellow core into orange
+        return [255, Math.round(200 - 110 * m), Math.round(120 - 100 * m)];
+      },
+      false
+    ),
+    10
+  );
+  var NEAR = 0.5; // fraction of the way from the camera to the rocket
+  var FOREGROUND = [
+    { sprite: halo, size: 6.4, at: new THREE.Vector3(0, 0, 0) }, // rocket middle, tilt space
+    { sprite: glow, size: 0.55 * S, at: new THREE.Vector3(0, (flame.position.y - 0.07) * S, 0) },
+  ];
+  var anchor = new THREE.Vector3();
   function placeGlow() {
     tilt.updateMatrixWorld();
-    glowAnchor.copy(GLOW_AT).applyMatrix4(tilt.matrixWorld);
-    // slide it along the camera ray toward the camera and shrink it to match,
-    // so it looks the same size and spot but sits in front of the rocket
-    glow.position.copy(camera.position).lerp(glowAnchor, GLOW_NEAR);
-    glow.scale.set(GLOW_SIZE * GLOW_NEAR, GLOW_SIZE * GLOW_NEAR, 1);
+    FOREGROUND.forEach(function (f) {
+      anchor.copy(f.at).applyMatrix4(tilt.matrixWorld);
+      f.sprite.position.copy(camera.position).lerp(anchor, NEAR);
+      f.sprite.scale.set(f.size * NEAR, f.size * NEAR, 1);
+    });
   }
+
   var fl = new THREE.PointLight(0xff7a2a, 1.8, 5, 1.5);
   fl.position.y = -0.05;
   flame.add(fl);
@@ -227,8 +260,8 @@
     camera.aspect = w / h;
     // Scale against the visual box (the canvas overhangs it), then shift the view so
     // the rocket stays centred on the visual rather than on the taller canvas.
-    var hostH = host.clientHeight || h;
-    var z = 5.6 * Math.max(1, 0.56 / (w / hostH)) * (h / hostH);
+    var hostH = host.clientHeight || h, hostW = host.clientWidth || w;
+    var z = 5.6 * Math.max(1, 0.56 / (hostW / hostH)) * (h / hostH);
     var perPx = (2 * z * Math.tan((camera.fov * Math.PI) / 360)) / h;
     var shift = canvas.offsetTop + h / 2 - hostH / 2;
     camera.position.set(0, -shift * perPx, z);
